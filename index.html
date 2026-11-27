@@ -586,6 +586,14 @@ details.ink-sec > summary::-webkit-details-marker { display: none; }
 .vflash { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 85; max-width: min(92vw, 640px); padding: 12px 18px; background: var(--glass-strong) !important; box-shadow: var(--shadow-raised); }
 .vflash .ok { color: var(--winst-text); font-size: 13px; font-weight: 500; }
 
+/* Gezondheidsmelding: koppeling staat stil */
+.gezond { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; width: min(94vw, 720px); display: grid; gap: 8px; }
+.gezond .gz { padding: 11px 40px 11px 16px; border-radius: 14px; font-size: 13px; line-height: 1.45; background: var(--glass-strong); box-shadow: var(--shadow-raised); border: 1px solid rgba(0,0,0,.06); }
+.gezond .gz.bad { border-left: 4px solid #d1453b; }
+.gezond .gz.warn { border-left: 4px solid #e0a02b; }
+.gezond button { position: absolute; top: 6px; right: 10px; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: inherit; opacity: .55; }
+.sync.stale i { background: #e0a02b !important; }
+
 /* ================= online: kansen (Glas) ================= */
 .tstatus.top::before { background: var(--c-profit); }
 .tstatus.goed::before { background: var(--c-rev); }
