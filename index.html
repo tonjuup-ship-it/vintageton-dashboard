@@ -2766,9 +2766,12 @@ const localIso = (s) => {
 };
 
 async function loadData(user) {
-  const [manual, verkopen, vitems, adv, inkoop, log] = await Promise.all([
+  const [manual, verkopen, vitems, adv, inkoop, log, logLaatste, agent] = await Promise.all([
     all('handmatig_maanden', '*', 'maand'), all('verkopen'), all('verkoop_items'), all('advertenties'), all('inkoop'),
-    sb.from('sync_log').select('*').order('tijd', { ascending: false }).limit(1).then((r) => r.data || []),
+    // saldo en "gesynchroniseerd" komen van de laatste GESLAAGDE sync; een mislukte poging mag die niet overschrijven
+    sb.from('sync_log').select('*').is('fout', null).order('tijd', { ascending: false }).limit(1).then((r) => r.data || []),
+    sb.from('sync_log').select('tijd, fout').order('tijd', { ascending: false }).limit(1).then((r) => r.data || []),
+    sb.from('mail_agent').select('laatst_gezien').limit(1).then((r) => r.data || []),
   ]);
   const inkById = new Map(inkoop.map((i) => [i.id, i]));
   const advById = new Map(adv.map((a) => [String(a.vinted_item_id), a]));
@@ -2824,6 +2827,7 @@ async function loadData(user) {
       balance: last?.saldo != null ? +last.saldo : null, pending: last?.saldo_in_behandeling != null ? +last.saldo_in_behandeling : null,
       unsold_count: open.length, unsold_cost: open.reduce((s, i) => s + +(i.inkoopprijs || 0), 0),
       has_vinted: !!(verkopen.length || adv.length || inkoop.length), last_sync: last?.tijd || null, user_email: user.email, name: CFG.name || null,
+      sync_fout: logLaatste[0]?.fout || null, mail_gezien: agent[0]?.laatst_gezien || null,
     },
     manual: manual.map((m) => ({ maand: m.maand, omzet: +m.omzet, winst: +m.winst, uitbetaald: m.uitbetaald != null ? +m.uitbetaald : null, items: m.items })),
     sales, buys, stock, voorraad,
@@ -2877,6 +2881,22 @@ async function start() {
     backup: () => download(`vintageton-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(window.__RAW, null, 1), 'application/json') };
   pop.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => { zet(false); acties[b.dataset.a](); });
   ctl.appendChild(menu);
+  gezondheid();
+}
+
+// Gezondheidscheck: toon een melding als een koppeling stilstaat, zodat je het niet pas na weken merkt.
+function gezondheid() {
+  const M = window.__DATA.meta, uren = (t) => (t ? (Date.now() - new Date(t)) / 36e5 : Infinity);
+  const wanneer = (t) => (t ? new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'nog nooit');
+  const meld = [];
+  if (uren(M.mail_gezien) > 3) meld.push(['bad', `<b>Mail-agent staat stil</b> (laatst ${wanneer(M.mail_gezien)}). Nieuwe aankopen en verkopen komen er niet meer automatisch in. Controleer de trigger in Apps Script (jgresellin9@gmail.com).`]);
+  if (uren(M.last_sync) > 30) meld.push(['warn', `<b>Chrome-sync staat stil</b> sinds ${wanneer(M.last_sync)}: advertenties, saldo en foto's zijn niet actueel (aankopen en verkopen lopen wel via de mail). Open Chrome en kies in de extensie "Dashboard bijwerken".${M.sync_fout ? ` <i>Laatste fout: ${String(M.sync_fout).replace(/</g, '&lt;')}</i>` : ''}`]);
+  document.querySelector('.sync')?.classList.toggle('stale', meld.length > 0);
+  if (!meld.length) return;
+  const box = document.createElement('div'); box.className = 'gezond';
+  box.innerHTML = meld.map(([k, t]) => `<div class="gz ${k}">${t}</div>`).join('') + '<button aria-label="Sluiten">×</button>';
+  box.querySelector('button').onclick = () => box.remove();
+  document.body.appendChild(box);
 }
 
 // Geld dat je jezelf uitbetaalt: optellen bij "uitbetaald" van de gekozen maand.
